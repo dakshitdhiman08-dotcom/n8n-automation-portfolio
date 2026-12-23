@@ -1,0 +1,301 @@
+{
+  "name": "Day-03-Lead-Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "Day-03-Lead-Router",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1232,
+        -48
+      ],
+      "id": "944732bd-9403-48f9-8455-e4eefbb9c041",
+      "name": "Webhook",
+      "webhookId": "ead0f89c-72b9-4ebb-838e-120f825ed9cb"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8ef8af5a-c294-43e8-8349-feee95ad6be0",
+              "name": "lead_name",
+              "value": "={{ $json.body.lead_name }}",
+              "type": "string"
+            },
+            {
+              "id": "b7cedc26-8d70-44db-8a07-282882685b34",
+              "name": "budget",
+              "value": "={{ $json.body.budget}}",
+              "type": "number"
+            },
+            {
+              "id": "2fa3faf3-8df5-4570-980f-5c19b4122a51",
+              "name": "email",
+              "value": "={{ $json.body.email }}",
+              "type": "string"
+            },
+            {
+              "id": "b3b94fbd-1a08-42ad-b20c-d40c4e53eaab",
+              "name": "greeting",
+              "value": "=Hi {{ $json.body.lead_name }}, budget noted: {{ $json.body.budget }}.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -912,
+        -48
+      ],
+      "id": "847aefe5-0736-4e6a-9fe7-3e4ac3c52eef",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.budget }}",
+                    "rightValue": 2000,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    },
+                    "id": "5918cca7-bad1-4cc2-8285-cf40a1261d7f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "VIP"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ed7b12f3-b283-4d18-9674-32efd9a84007",
+                    "leftValue": "={{ $json.budget }}",
+                    "rightValue": 500,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "STANDARD"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "LOW",
+          "allMatchingOutputs": false
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -640,
+        -64
+      ],
+      "id": "cf45c52f-bc95-4cff-8bb4-e45ff651da3e",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a66a696f-4bc6-488a-aa49-af4b0f67f7c7",
+              "name": "lead_status",
+              "value": "VIP",
+              "type": "string"
+            },
+            {
+              "id": "07e36478-59eb-42ac-bdf2-c952bbf15db2",
+              "name": "priority",
+              "value": "HIGH",
+              "type": "string"
+            },
+            {
+              "id": "213d977b-a0cd-4e8e-9b16-736ad46c0f3c",
+              "name": "message",
+              "value": "VIP lead received",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -416,
+        -240
+      ],
+      "id": "886448a6-8176-45e9-ba3f-0f71edda8192",
+      "name": "VIP Lead"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eecabbed-f259-478b-8d68-d4021a8a1b76",
+              "name": "lead_status",
+              "value": "Standard",
+              "type": "string"
+            },
+            {
+              "id": "b847950e-3bd6-43b1-93f2-732330bd1e69",
+              "name": "priority",
+              "value": "Medium",
+              "type": "string"
+            },
+            {
+              "id": "09fc4664-66c6-4d8c-b6ba-91b66af29fcf",
+              "name": "message",
+              "value": "Standard Lead received",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -416,
+        -48
+      ],
+      "id": "fa05d3e1-451f-46ee-ad7a-4837d4c71f64",
+      "name": "Standard Lead"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a46e84d2-0035-4253-bed5-ad7963210985",
+              "name": "lead_status",
+              "value": "Low",
+              "type": "string"
+            },
+            {
+              "id": "e482d454-1d3c-434a-8a2a-7fb43854bfc2",
+              "name": "priority",
+              "value": "Low",
+              "type": "string"
+            },
+            {
+              "id": "f5641fd1-388a-4d16-b6f1-fdbfcf917ea3",
+              "name": "message",
+              "value": "Low-Budget Lead received",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -416,
+        128
+      ],
+      "id": "1510e349-9325-43cc-970a-daf437a63b65",
+      "name": "Low Lead"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "VIP Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Low Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "579e4ded-173f-4297-836d-d2c7d84c4855",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "qMV5PpkhjQb7wZ77",
+  "tags": []
+}

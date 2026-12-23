@@ -1,0 +1,185 @@
+{
+  "name": "Day-01-Lead-Router",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -784,
+        16
+      ],
+      "id": "37bd91a3-5ced-4c16-9ec0-83d48af34d28",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0e6cfa4-6aa0-476c-aa35-ef3791af44de",
+              "name": "lead_name",
+              "value": "Rohan Sharma",
+              "type": "string"
+            },
+            {
+              "id": "fec1be43-f491-4f95-a7d3-571703a5f07c",
+              "name": "budget",
+              "value": "1500",
+              "type": "number"
+            },
+            {
+              "id": "9a724ac6-fd6c-4508-a4ca-992884ebfb86",
+              "name": "urgent",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -560,
+        16
+      ],
+      "id": "3caa4694-ae4c-4705-b2ce-13cf86e9202d",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f3874c73-170a-4702-bbe2-9bf206b871ce",
+              "leftValue": "={{$json.budget}}",
+              "rightValue": 500,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -336,
+        16
+      ],
+      "id": "0b899408-5829-40cd-9c5e-6dadbb242dc3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "287229d2-f558-4204-9cb7-81f5b8412f43",
+              "name": "lead_status",
+              "value": "HIGH",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -112,
+        -80
+      ],
+      "id": "e7f2b16f-9ed5-496a-a073-33ac890f755b",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "87d03fd5-1669-4c96-81c4-2d53bdb39374",
+              "name": "lead_status",
+              "value": "LOW",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -112,
+        112
+      ],
+      "id": "960387f0-a25e-4108-860d-27962bb495dd",
+      "name": "Edit Fields2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "98e3eda0-8b7a-4e0f-9d16-2f5be6216df0",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "eCH7oz0fdwaoXbpc",
+  "tags": []
+}

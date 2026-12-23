@@ -1,0 +1,116 @@
+{
+  "name": "Day-06-GitHub-Authenticator",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        0
+      ],
+      "id": "88885ea8-b3c5-48f9-b32d-b7cf9a21be07",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/user",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -288,
+        0
+      ],
+      "id": "2ced530f-3b7e-457f-86e1-acb41237abcd",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Wvq3uEapEg3Ft0Ta",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "691711f0-ea90-4a71-8294-acb7828c4969",
+              "name": "username",
+              "value": "={{ $json.login }}",
+              "type": "string"
+            },
+            {
+              "id": "b0288bc5-43c8-44a1-8605-7707fed35573",
+              "name": "account_id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "38770336-e93a-45bc-964b-3a2cf074eced",
+              "name": "account_type",
+              "value": "={{ $json.type }}",
+              "type": "string"
+            },
+            {
+              "id": "8a0bbc97-0031-49ed-9a2b-fcaa94cc468b",
+              "name": "name",
+              "value": "={{ $json.name}} ",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -64,
+        0
+      ],
+      "id": "6b334eab-a38b-481f-afab-b2583e293322",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "27ad4232-6226-4d98-be71-7a3aa731b56c",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "6sY4pDfVkUmOVFb1",
+  "tags": []
+}
