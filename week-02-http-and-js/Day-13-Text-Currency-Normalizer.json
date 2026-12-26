@@ -1,0 +1,103 @@
+{
+  "name": "Day-13-Text-Currency-Normalizer",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        0
+      ],
+      "id": "8347aafd-f189-45f2-88df-1a719d7623c8",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst leads = [\n  {\n    name: \"   ROHAN SHARMA   \",\n    email: \" ROHAN@GMAIL.COM \",\n    phone: \"+91 98123-45678\",\n    budget: \"$1,250/mo\"\n  },\n  {\n    name: \"  aman kumar \",\n    email: \" AMAN@YAHOO.COM \",\n    phone: \"+91-98765 43210\",\n    budget: \"₹25,000\"\n  },\n  {\n    name: \"PRIYA SINGH\",\n    email: \" PRIYA@GMAIL.COM \",\n    phone: \"+91 91234-56789\",\n    budget: \"€900/month\"\n  },\n  {\n    name: \"  RAHUL VERMA \",\n    email: \" RAHUL@OUTLOOK.COM \",\n    phone: \"+91 99887-76655\",\n    budget: \"TBD\"\n  },\n  {\n    name: \" NEHA SHARMA \",\n    email: \" NEHA@GMAIL.COM \",\n    phone: \"+91 98765-12345\",\n    budget: \"₹5,500.50\"\n  }\n];\n\nreturn leads.map((lead) => ({\n  json: lead\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        0
+      ],
+      "id": "0524369a-9479-47bb-a13c-a7e57e753278",
+      "name": "Generate Messy Leads"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map((item) => {\n  const raw = item.json;\n\n  // Clean name\n  const cleanName = String(raw.name ?? \"\")\n    .trim()\n    .toLowerCase()\n    .replace(/\\b[a-z]/g, (letter) => letter.toUpperCase());\n\n  // Clean email\n  const cleanEmail = String(raw.email ?? \"\")\n    .trim()\n    .toLowerCase();\n\n  // Clean phone\n  const cleanPhone = String(raw.phone ?? \"\")\n    .replace(/[^0-9+]/g, \"\");\n\n  // Clean budget\n  const budgetText = String(raw.budget ?? \"\")\n    .replace(/[^0-9.]/g, \"\");\n\n  const parsedBudget = budgetText === \"\"\n    ? null\n    : Number(budgetText);\n\n  const cleanBudget = Number.isFinite(parsedBudget)\n    ? parsedBudget\n    : null;\n\n  return {\n    json: {\n      name: cleanName,\n      email: cleanEmail,\n      phone: cleanPhone,\n      budget: cleanBudget\n    }\n  };\n});\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        0
+      ],
+      "id": "006aa7ec-9b8a-4e4a-aaf5-763398cb60ef",
+      "name": "Normalize Customer Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map((item) => {\n  const data = item.json;\n\n  return {\n    json: {\n      name: data.name,\n      email: data.email,\n      phone: data.phone,\n      budget: data.budget,\n\n      name_type: typeof data.name,\n      email_type: typeof data.email,\n      phone_type: typeof data.phone,\n      budget_type: typeof data.budget,\n\n      budget_is_valid: Number.isFinite(data.budget)\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        0
+      ],
+      "id": "ef493f87-956f-438e-85fd-58e3542d56ea",
+      "name": "Verify Data Types"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Messy Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Messy Leads": {
+      "main": [
+        [
+          {
+            "node": "Normalize Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Verify Data Types",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "150c498e-a461-4c30-a73e-06e0bad5906d",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "JqsIJPoGkOJJYIcf",
+  "tags": []
+}

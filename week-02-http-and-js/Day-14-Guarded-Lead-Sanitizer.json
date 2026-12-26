@@ -1,0 +1,107 @@
+{
+  "name": "Day-14-Guarded-Lead-Sanitizer",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -608,
+        -32
+      ],
+      "id": "9f9a85fd-21f3-4efc-90d7-44a027592784",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7350c588-8aa4-4031-88d9-f65f61b21e3d",
+              "name": "lead_name",
+              "value": "Rohan Sharma",
+              "type": "string"
+            },
+            {
+              "id": "e0337eb7-7ab2-4509-bee6-ffe61ab283e3",
+              "name": "email",
+              "value": "ROHAN@GMAIL.COM",
+              "type": "string"
+            },
+            {
+              "id": "c409a10e-ca96-4294-99de-f488df15af6e",
+              "name": "budget_usd",
+              "value": "$2,500",
+              "type": "string"
+            },
+            {
+              "id": "771fba2e-1792-494a-9ed3-85dd635e9a53",
+              "name": "address",
+              "value": "{   \"city\": \"Ambala\",   \"country\": \"India\" }",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -384,
+        -32
+      ],
+      "id": "a3e7a2a4-ad1d-42a1-95a6-4ba8a9ff5f72",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map((item) => {\n\n  const raw = item.json ?? {};\n\n  const cleanEmail = String(\n    raw.email ?? \"\"\n  ).trim().toLowerCase();\n\n  const cleanBudget = Number(\n    String(raw.budget_usd ?? \"0\")\n      .replace(/[^0-9.]/g, \"\")\n  );\n\n  const safeBudget = Number.isFinite(cleanBudget)\n    ? cleanBudget\n    : 0;\n\n  return {\n    json: {\n      name: String(raw.lead_name ?? \"Unknown\").trim(),\n\n      email: cleanEmail,\n\n      city: raw.address?.city ?? \"Unknown\",\n\n      budget: safeBudget,\n\n      qualified: safeBudget >= 500 && cleanEmail.includes(\"@\"),\n\n      processed_at: new Date().toISOString()\n    }\n  };\n\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        -32
+      ],
+      "id": "02eb4096-3f53-48e4-87bf-64fc6ed106f1",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a617660c-71c1-4b51-b1fb-fd433ba8b778",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "FtgmEWZCrgrAxui6",
+  "tags": []
+}

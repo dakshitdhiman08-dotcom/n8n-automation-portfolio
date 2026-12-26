@@ -1,0 +1,79 @@
+{
+  "name": "Day-12-Lead-Cleaner",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -592,
+        16
+      ],
+      "id": "fb40f62e-11d0-4547-a5c9-7d8d0a847880",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst leads = [\n  {\n    name: \"Rohan\",\n    email: \"rohan@gmail.com\",\n    budget: 1500\n  },\n  {\n    name: \"Aman\",\n    email: \"\",\n    budget: 300\n  },\n  {\n    name: \"Priya\",\n    email: \"priya@gmail.com\",\n    budget: 800\n  },\n  {\n    name: \"Rahul\",\n    email: \"\",\n    budget: 1000\n  },\n  {\n    name: \"Neha\",\n    email: \"neha@gmail.com\",\n    budget: 200\n  },\n  {\n    name: \"Karan\",\n    email: \"not-an-email\",\n    budget: 700\n  }\n];\n\nreturn leads.map((lead) => ({\n  json: lead\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        16
+      ],
+      "id": "d402aa3d-6cd3-4fc3-bf28-f8643867b85c",
+      "name": "Generate Dirty Leads"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items\n  .filter((item) => {\n    const email = String(item.json?.email ?? \"\").trim();\n\n    return email.includes(\"@\") &&\n      email.includes(\".\");\n  })\n  .map((item) => {\n    return {\n      json: {\n        name: item.json.name,\n        email: item.json.email,\n        tier: Number(item.json.budget ?? 0) >= 500\n          ? \"VIP\"\n          : \"Normal\"\n      }\n    };\n  });\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        16
+      ],
+      "id": "9e0596f3-5d68-4b1a-b785-140ac057ded5",
+      "name": "Filter and Reshape Leads"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Dirty Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Dirty Leads": {
+      "main": [
+        [
+          {
+            "node": "Filter and Reshape Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "79e56400-1b0e-453c-bd8c-841931f8087f",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "KMofPHSSLzLEqhfS",
+  "tags": []
+}

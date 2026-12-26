@@ -1,0 +1,214 @@
+{
+  "name": "Day-10-API-Resilience",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        -128
+      ],
+      "id": "ccbb5b5d-526f-4094-9b45-c1b2478e6491",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=30.37&longitude=76.77&current=temperature_2m,wind_speed_10m,weather_code",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -256,
+        0
+      ],
+      "id": "506ba417-f4cf-4f0b-a418-08520bf9f50f",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "https://httpbin.org/status/503",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -272,
+        -256
+      ],
+      "id": "bd605d10-7a15-4190-a3ef-baf6d5ff6817",
+      "name": "HTTP Request1",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "617b88ed-c099-444a-9c04-1cd657b7ba3b",
+              "name": "temperature",
+              "value": "={{ $json.current.temperature_2m }}",
+              "type": "number"
+            },
+            {
+              "id": "57c28995-6122-44e7-bd55-129c062eeb93",
+              "name": "windspeed",
+              "value": "={{ $json.current.wind_speed_10m }}",
+              "type": "number"
+            },
+            {
+              "id": "01d66cff-dcd9-4ecf-bc4d-b2e869773463",
+              "name": "weathercode",
+              "value": "={{ $json.current.weather_code }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "d54791f7-5954-48e9-bfa6-d98150f80d56",
+      "name": "Weather Success Output"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "74de4113-eeaa-409c-b222-69704c5300cf",
+              "name": "status",
+              "value": "SUCCESS",
+              "type": "string"
+            },
+            {
+              "id": "f8d4f56f-c24f-485c-9ef5-3cc868625cfb",
+              "name": "service",
+              "value": "HTTPBin",
+              "type": "string"
+            },
+            {
+              "id": "db491c9e-9342-4ab1-bc30-71ca2fe5f072",
+              "name": "message",
+              "value": "Request completed successfully",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        -352
+      ],
+      "id": "34c3e599-1262-477c-8176-12f1add2d4d5",
+      "name": "Success Logger "
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2a75ffe4-6ad8-4b6d-8b54-22b117018110",
+              "name": "status",
+              "value": "FAILED",
+              "type": "string"
+            },
+            {
+              "id": "ebcf7536-2f88-4ce3-a780-0ab87d356ddf",
+              "name": "service",
+              "value": "HTTPBin",
+              "type": "string"
+            },
+            {
+              "id": "f9c1a34c-f5ea-4b85-886b-2016fedab7c8",
+              "name": "error_message",
+              "value": "={{ $json.error.message }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        -176
+      ],
+      "id": "8b457d64-4fa6-4bf7-a560-ba14dbdad893",
+      "name": "Error Logger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Weather Success Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Success Logger ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Logger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d926c24c-d5f6-4693-a182-131b252b963d",
+  "meta": {
+    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
+  },
+  "nodeGroups": [],
+  "id": "g5irIAJtK89juxPB",
+  "tags": []
+}
