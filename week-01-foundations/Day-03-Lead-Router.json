@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "Day-03-Lead-Router",
+        "path": "day-03-lead-router",
         "options": {}
       },
       "type": "n8n-nodes-base.webhook",
@@ -14,7 +14,7 @@
         -48
       ],
       "id": "944732bd-9403-48f9-8455-e4eefbb9c041",
-      "name": "Webhook",
+      "name": "Receive Lead Webhook",
       "webhookId": "ead0f89c-72b9-4ebb-838e-120f825ed9cb"
     },
     {
@@ -24,25 +24,25 @@
             {
               "id": "8ef8af5a-c294-43e8-8349-feee95ad6be0",
               "name": "lead_name",
-              "value": "={{ $json.body.lead_name }}",
+              "value": "={{ String($json.body?.lead_name ?? 'Unknown').trim() }}",
               "type": "string"
             },
             {
               "id": "b7cedc26-8d70-44db-8a07-282882685b34",
               "name": "budget",
-              "value": "={{ $json.body.budget}}",
+              "value": "={{ Number.isFinite(Number($json.body?.budget)) ? Number($json.body?.budget) : 0 }}",
               "type": "number"
             },
             {
               "id": "2fa3faf3-8df5-4570-980f-5c19b4122a51",
               "name": "email",
-              "value": "={{ $json.body.email }}",
+              "value": "={{ String($json.body?.email ?? '').trim().toLowerCase() }}",
               "type": "string"
             },
             {
               "id": "b3b94fbd-1a08-42ad-b20c-d40c4e53eaab",
               "name": "greeting",
-              "value": "=Hi {{ $json.body.lead_name }}, budget noted: {{ $json.body.budget }}.",
+              "value": "=Hi {{ String($json.body?.lead_name ?? 'there').trim() }}, budget noted: {{ Number.isFinite(Number($json.body?.budget)) ? Number($json.body?.budget) : 0 }}.",
               "type": "string"
             }
           ]
@@ -56,7 +56,7 @@
         -48
       ],
       "id": "847aefe5-0736-4e6a-9fe7-3e4ac3c52eef",
-      "name": "Edit Fields"
+      "name": "Normalize Lead Input"
     },
     {
       "parameters": {
@@ -125,7 +125,7 @@
         -64
       ],
       "id": "cf45c52f-bc95-4cff-8bb4-e45ff651da3e",
-      "name": "Switch"
+      "name": "Route by Budget Tier"
     },
     {
       "parameters": {
@@ -170,19 +170,19 @@
             {
               "id": "eecabbed-f259-478b-8d68-d4021a8a1b76",
               "name": "lead_status",
-              "value": "Standard",
+              "value": "STANDARD",
               "type": "string"
             },
             {
               "id": "b847950e-3bd6-43b1-93f2-732330bd1e69",
               "name": "priority",
-              "value": "Medium",
+              "value": "MEDIUM",
               "type": "string"
             },
             {
               "id": "09fc4664-66c6-4d8c-b6ba-91b66af29fcf",
               "name": "message",
-              "value": "Standard Lead received",
+              "value": "Standard lead received",
               "type": "string"
             }
           ]
@@ -206,19 +206,19 @@
             {
               "id": "a46e84d2-0035-4253-bed5-ad7963210985",
               "name": "lead_status",
-              "value": "Low",
+              "value": "LOW",
               "type": "string"
             },
             {
               "id": "e482d454-1d3c-434a-8a2a-7fb43854bfc2",
               "name": "priority",
-              "value": "Low",
+              "value": "LOW",
               "type": "string"
             },
             {
               "id": "f5641fd1-388a-4d16-b6f1-fdbfcf917ea3",
               "name": "message",
-              "value": "Low-Budget Lead received",
+              "value": "Low-budget lead received",
               "type": "string"
             }
           ]
@@ -238,29 +238,29 @@
   ],
   "pinData": {},
   "connections": {
-    "Webhook": {
+    "Receive Lead Webhook": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Normalize Lead Input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Normalize Lead Input": {
       "main": [
         [
           {
-            "node": "Switch",
+            "node": "Route by Budget Tier",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Switch": {
+    "Route by Budget Tier": {
       "main": [
         [
           {
@@ -292,9 +292,7 @@
     "binaryMode": "separate"
   },
   "versionId": "579e4ded-173f-4297-836d-d2c7d84c4855",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "qMV5PpkhjQb7wZ77",
   "tags": []

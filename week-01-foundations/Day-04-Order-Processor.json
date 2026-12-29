@@ -1,5 +1,5 @@
 {
-  "name": "day-04-order-processor",
+  "name": "Day-04-Order-Processor",
   "nodes": [
     {
       "parameters": {
@@ -14,13 +14,13 @@
         -16
       ],
       "id": "cce922f7-8144-4251-8932-c31e5a86e4e9",
-      "name": "Webhook",
+      "name": "Receive Order Webhook",
       "webhookId": "aafce6d0-84b3-41a9-80d4-76c879140206"
     },
     {
       "parameters": {
-        "fieldToSplitOut": "=body.line_items",
-        "include": "allOtherFields",
+        "fieldToSplitOut": "body.line_items",
+        "include": "noOtherFields",
         "options": {}
       },
       "type": "n8n-nodes-base.splitOut",
@@ -30,7 +30,7 @@
         -16
       ],
       "id": "0e26021b-0745-4bdf-993b-2dbf4011e27c",
-      "name": "Split Out"
+      "name": "Split Line Items"
     },
     {
       "parameters": {
@@ -39,25 +39,25 @@
             {
               "id": "4fad98b2-b036-4925-a30e-76a51bd95aa5",
               "name": "sku",
-              "value": "={{ $json[\"body.line_items\"].sku }}",
+              "value": "={{ String($json.sku ?? 'UNKNOWN').trim() }}",
               "type": "string"
             },
             {
               "id": "0d1833a8-870f-400b-9a26-142015171394",
               "name": "qty",
-              "value": "={{ $json[\"body.line_items\"].qty }}",
+              "value": "={{ Number.isFinite(Number($json.qty)) ? Number($json.qty) : 0 }}",
               "type": "number"
             },
             {
               "id": "bbb4c777-3f55-4abf-aedb-ef7a6eef82e3",
               "name": "price",
-              "value": "={{ $json[\"body.line_items\"].price }}",
+              "value": "={{ Number.isFinite(Number($json.price)) ? Number($json.price) : 0 }}",
               "type": "number"
             },
             {
               "id": "261a1214-c9c5-4d59-94f8-9e9ff1fde1cb",
               "name": "product_total",
-              "value": "={{ $json[\"body.line_items\"].qty * $json[\"body.line_items\"].price }}",
+              "value": "={{ (Number.isFinite(Number($json.qty)) ? Number($json.qty) : 0) * (Number.isFinite(Number($json.price)) ? Number($json.price) : 0) }}",
               "type": "number"
             }
           ]
@@ -71,7 +71,7 @@
         -16
       ],
       "id": "c26c6152-f1d9-4f32-820c-145e709a1f78",
-      "name": "Edit Fields"
+      "name": "Calculate Line Total"
     },
     {
       "parameters": {
@@ -86,47 +86,42 @@
         -16
       ],
       "id": "e04d6c50-fd9c-4086-ab1b-65c23fae57c8",
-      "name": "Aggregate"
+      "name": "Aggregate Products"
     }
   ],
   "pinData": {},
   "connections": {
-    "Webhook": {
+    "Receive Order Webhook": {
       "main": [
         [
           {
-            "node": "Split Out",
+            "node": "Split Line Items",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Out": {
+    "Split Line Items": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Calculate Line Total",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Calculate Line Total": {
       "main": [
         [
           {
-            "node": "Aggregate",
+            "node": "Aggregate Products",
             "type": "main",
             "index": 0
           }
         ]
-      ]
-    },
-    "Aggregate": {
-      "main": [
-        []
       ]
     }
   },
@@ -136,10 +131,7 @@
     "binaryMode": "separate"
   },
   "versionId": "edc5bf6c-4ad7-4431-94fd-52a2f97d1672",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "GzTW4xRNLsBeqtKX",
   "tags": []

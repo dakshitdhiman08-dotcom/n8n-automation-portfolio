@@ -1,0 +1,64 @@
+{
+  "name": "Day-16-Global-Error-Watchdog",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -880,
+        -32
+      ],
+      "id": "25e7fd79-88a4-4bc0-a546-0669328fc4f6",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🚨 ALERT: Workflow Failed\nFlow: {{ $json.workflow?.name ?? 'Unknown workflow' }}\nNode: {{ $json.execution?.lastNodeExecuted ?? 'Unknown node' }}\nError: {{ $json.execution?.error?.message ?? 'No error message provided' }}\nURL: {{ $json.execution?.url ?? 'N/A' }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -656,
+        -32
+      ],
+      "id": "4ccfdf90-7050-4dab-b640-cfc1a1d0b0f4",
+      "name": "Send Telegram Error Alert",
+      "webhookId": "40b332f8-71ab-4236-8fab-caabb0d8184f",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "2beeaf9c-c89a-488f-aab2-af4ed1e2f6e0",
+  "meta": {},
+  "nodeGroups": [],
+  "id": "DSJwlbkmVueJVqnI",
+  "tags": []
+}

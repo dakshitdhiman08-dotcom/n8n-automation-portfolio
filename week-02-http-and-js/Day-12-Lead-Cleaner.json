@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst leads = [\n  {\n    name: \"Rohan\",\n    email: \"rohan@gmail.com\",\n    budget: 1500\n  },\n  {\n    name: \"Aman\",\n    email: \"\",\n    budget: 300\n  },\n  {\n    name: \"Priya\",\n    email: \"priya@gmail.com\",\n    budget: 800\n  },\n  {\n    name: \"Rahul\",\n    email: \"\",\n    budget: 1000\n  },\n  {\n    name: \"Neha\",\n    email: \"neha@gmail.com\",\n    budget: 200\n  },\n  {\n    name: \"Karan\",\n    email: \"not-an-email\",\n    budget: 700\n  }\n];\n\nreturn leads.map((lead) => ({\n  json: lead\n}));\n"
+        "jsCode": "const leads = [\n  { name: \"Rohan\", email: \"rohan@example.com\", budget: 1500 },\n  { name: \"Aman\", email: \"\", budget: 300 },\n  { name: \"Priya\", email: \"  PRIYA@example.com \", budget: 800 },\n  { name: \"Rahul\", email: \"\", budget: 1000 },\n  { name: \"Neha\", email: \"neha@example.com\", budget: 200 },\n  { name: \"Karan\", email: \"not-an-email\", budget: 700 }\n];\n\nreturn leads.map((lead) => ({ json: lead }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -27,7 +27,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst items = $input.all();\n\nreturn items\n  .filter((item) => {\n    const email = String(item.json?.email ?? \"\").trim();\n\n    return email.includes(\"@\") &&\n      email.includes(\".\");\n  })\n  .map((item) => {\n    return {\n      json: {\n        name: item.json.name,\n        email: item.json.email,\n        tier: Number(item.json.budget ?? 0) >= 500\n          ? \"VIP\"\n          : \"Normal\"\n      }\n    };\n  });\n"
+        "jsCode": "const emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nreturn $input.all()\n  .map((item) => {\n    const email = String(item.json?.email ?? \"\").trim().toLowerCase();\n    const rawBudget = Number(item.json?.budget);\n    const budget = Number.isFinite(rawBudget) ? rawBudget : null;\n    return {\n      name: String(item.json?.name ?? \"Unknown\").trim(),\n      email,\n      budget\n    };\n  })\n  .filter((lead) => emailRegex.test(lead.email))\n  .map((lead) => ({\n    json: {\n      name: lead.name,\n      email: lead.email,\n      budget: lead.budget,\n      tier: lead.budget !== null && lead.budget >= 500 ? \"VIP\" : \"Normal\"\n    }\n  }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -70,9 +70,7 @@
     "binaryMode": "separate"
   },
   "versionId": "79e56400-1b0e-453c-bd8c-841931f8087f",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "KMofPHSSLzLEqhfS",
   "tags": []

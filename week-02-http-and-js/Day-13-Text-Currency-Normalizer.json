@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst leads = [\n  {\n    name: \"   ROHAN SHARMA   \",\n    email: \" ROHAN@GMAIL.COM \",\n    phone: \"+91 98123-45678\",\n    budget: \"$1,250/mo\"\n  },\n  {\n    name: \"  aman kumar \",\n    email: \" AMAN@YAHOO.COM \",\n    phone: \"+91-98765 43210\",\n    budget: \"₹25,000\"\n  },\n  {\n    name: \"PRIYA SINGH\",\n    email: \" PRIYA@GMAIL.COM \",\n    phone: \"+91 91234-56789\",\n    budget: \"€900/month\"\n  },\n  {\n    name: \"  RAHUL VERMA \",\n    email: \" RAHUL@OUTLOOK.COM \",\n    phone: \"+91 99887-76655\",\n    budget: \"TBD\"\n  },\n  {\n    name: \" NEHA SHARMA \",\n    email: \" NEHA@GMAIL.COM \",\n    phone: \"+91 98765-12345\",\n    budget: \"₹5,500.50\"\n  }\n];\n\nreturn leads.map((lead) => ({\n  json: lead\n}));\n"
+        "jsCode": "const leads = [\n  {\n    name: \"   ROHAN SHARMA   \",\n    email: \" ROHAN@EXAMPLE.COM \",\n    phone: \"+91 00000-00001\",\n    budget: \"$1,250/mo\"\n  },\n  {\n    name: \"  aman kumar \",\n    email: \" AMAN@EXAMPLE.COM \",\n    phone: \"+91-00000 00002\",\n    budget: \"₹25,000\"\n  },\n  {\n    name: \"PRIYA SINGH\",\n    email: \" PRIYA@EXAMPLE.COM \",\n    phone: \"+91 00000-00003\",\n    budget: \"€900/month\"\n  },\n  {\n    name: \"  RAHUL VERMA \",\n    email: \" RAHUL@EXAMPLE.COM \",\n    phone: \"+91 00000-00004\",\n    budget: \"TBD\"\n  },\n  {\n    name: \" NEHA SHARMA \",\n    email: \" NEHA@EXAMPLE.COM \",\n    phone: \"+91 00000-00005\",\n    budget: \"₹5,500.50\"\n  }\n];\n\nreturn leads.map((lead) => ({ json: lead }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -27,7 +27,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst items = $input.all();\n\nreturn items.map((item) => {\n  const raw = item.json;\n\n  // Clean name\n  const cleanName = String(raw.name ?? \"\")\n    .trim()\n    .toLowerCase()\n    .replace(/\\b[a-z]/g, (letter) => letter.toUpperCase());\n\n  // Clean email\n  const cleanEmail = String(raw.email ?? \"\")\n    .trim()\n    .toLowerCase();\n\n  // Clean phone\n  const cleanPhone = String(raw.phone ?? \"\")\n    .replace(/[^0-9+]/g, \"\");\n\n  // Clean budget\n  const budgetText = String(raw.budget ?? \"\")\n    .replace(/[^0-9.]/g, \"\");\n\n  const parsedBudget = budgetText === \"\"\n    ? null\n    : Number(budgetText);\n\n  const cleanBudget = Number.isFinite(parsedBudget)\n    ? parsedBudget\n    : null;\n\n  return {\n    json: {\n      name: cleanName,\n      email: cleanEmail,\n      phone: cleanPhone,\n      budget: cleanBudget\n    }\n  };\n});\n\n"
+        "jsCode": "const detectCurrency = (text) => {\n  if (text.includes(\"$\")) return \"USD\";\n  if (text.includes(\"₹\")) return \"INR\";\n  if (text.includes(\"€\")) return \"EUR\";\n  if (text.includes(\"£\")) return \"GBP\";\n  return \"UNKNOWN\";\n};\n\nreturn $input.all().map((item) => {\n  const raw = item.json ?? {};\n\n  const cleanName = String(raw.name ?? \"\")\n    .trim()\n    .toLowerCase()\n    .replace(/\\b[a-z]/g, (letter) => letter.toUpperCase());\n\n  const cleanEmail = String(raw.email ?? \"\")\n    .trim()\n    .toLowerCase();\n\n  const rawPhone = String(raw.phone ?? \"\").trim();\n  const hasPlus = rawPhone.startsWith(\"+\");\n  const digitsOnly = rawPhone.replace(/[^0-9]/g, \"\");\n  const cleanPhone = digitsOnly ? (hasPlus ? `+${digitsOnly}` : digitsOnly) : null;\n\n  const rawBudget = String(raw.budget ?? \"\");\n  const currency = detectCurrency(rawBudget);\n  const amountMatch = rawBudget.match(/\\d[\\d,]*(?:\\.\\d+)?/);\n  const parsedBudget = amountMatch ? Number(amountMatch[0].replace(/,/g, \"\")) : null;\n  const cleanBudget = Number.isFinite(parsedBudget) ? parsedBudget : null;\n\n  return {\n    json: {\n      name: cleanName,\n      email: cleanEmail,\n      phone: cleanPhone,\n      budget: cleanBudget,\n      currency\n    }\n  };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -40,7 +40,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst items = $input.all();\n\nreturn items.map((item) => {\n  const data = item.json;\n\n  return {\n    json: {\n      name: data.name,\n      email: data.email,\n      phone: data.phone,\n      budget: data.budget,\n\n      name_type: typeof data.name,\n      email_type: typeof data.email,\n      phone_type: typeof data.phone,\n      budget_type: typeof data.budget,\n\n      budget_is_valid: Number.isFinite(data.budget)\n    }\n  };\n});\n"
+        "jsCode": "return $input.all().map((item) => {\n  const data = item.json ?? {};\n\n  return {\n    json: {\n      name: data.name,\n      email: data.email,\n      phone: data.phone,\n      budget: data.budget,\n      currency: data.currency,\n\n      name_type: typeof data.name,\n      email_type: typeof data.email,\n      phone_type: data.phone === null ? \"null\" : typeof data.phone,\n      budget_type: data.budget === null ? \"null\" : typeof data.budget,\n      currency_type: typeof data.currency,\n\n      budget_is_valid: Number.isFinite(data.budget)\n    }\n  };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -94,9 +94,7 @@
     "binaryMode": "separate"
   },
   "versionId": "150c498e-a461-4c30-a73e-06e0bad5906d",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "JqsIJPoGkOJJYIcf",
   "tags": []

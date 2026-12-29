@@ -14,7 +14,7 @@
         224
       ],
       "id": "902c2d48-4fde-4f39-9e5f-ee08f146c796",
-      "name": "Webhook",
+      "name": "Receive Lead Webhook",
       "webhookId": "93f7de91-51d6-47dc-a7b6-213e7640bd95"
     },
     {
@@ -24,24 +24,24 @@
             {
               "id": "008370a6-1a2c-41c1-b649-edbd9b541e75",
               "name": "lead_name",
-              "value": "={{$json.body.lead_name}}",
+              "value": "={{ String($json.body?.lead_name ?? 'Unknown').trim() }}",
               "type": "string"
             },
             {
               "id": "2dd34004-98ca-4b2c-a7d6-989de8ed7138",
               "name": "budget",
-              "value": "={{$json.body.budget}}",
+              "value": "={{ Number.isFinite(Number($json.body?.budget)) ? Number($json.body?.budget) : 0 }}",
               "type": "number"
             },
             {
               "id": "fff95ab0-9873-4e06-899b-06eca7bf0dd7",
               "name": "email",
-              "value": "={{$json.body.email}}",
+              "value": "={{ String($json.body?.email ?? '').trim().toLowerCase() }}",
               "type": "string"
             }
           ]
         },
-        "includeOtherFields": "=",
+        "includeOtherFields": false,
         "options": {}
       },
       "type": "n8n-nodes-base.set",
@@ -51,7 +51,7 @@
         224
       ],
       "id": "4a4b948e-c5bf-4b5a-acea-57480cd7495e",
-      "name": "Edit Fields"
+      "name": "Extract Lead Fields"
     },
     {
       "parameters": {
@@ -84,7 +84,7 @@
         224
       ],
       "id": "13a101e9-d335-4592-ba49-ed7980cabee1",
-      "name": "If"
+      "name": "Budget >= 500?"
     },
     {
       "parameters": {
@@ -98,7 +98,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
@@ -107,7 +108,7 @@
         128
       ],
       "id": "7e33f3ba-3b4a-4aba-af73-9146bed4e53b",
-      "name": "Edit Fields1"
+      "name": "Mark HIGH Lead"
     },
     {
       "parameters": {
@@ -121,7 +122,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
@@ -130,45 +132,45 @@
         320
       ],
       "id": "8e0b85d8-aeb9-4196-b242-f84e8bb07935",
-      "name": "Edit Fields2"
+      "name": "Mark LOW Lead"
     }
   ],
   "pinData": {},
   "connections": {
-    "Webhook": {
+    "Receive Lead Webhook": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Extract Lead Fields",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Extract Lead Fields": {
       "main": [
         [
           {
-            "node": "If",
+            "node": "Budget >= 500?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "If": {
+    "Budget >= 500?": {
       "main": [
         [
           {
-            "node": "Edit Fields1",
+            "node": "Mark HIGH Lead",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Edit Fields2",
+            "node": "Mark LOW Lead",
             "type": "main",
             "index": 0
           }
@@ -182,9 +184,7 @@
     "binaryMode": "separate"
   },
   "versionId": "d65578ec-cb90-4530-a3c9-4e829de1394a",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "7n9AG225evBF73Fn",
   "tags": []

@@ -14,8 +14,10 @@
     },
     {
       "parameters": {
-        "url": "https://api.open-meteo.com/v1/forecast?latitude=30.37&longitude=76.77&current=temperature_2m,wind_speed_10m,weather_code",
-        "options": {}
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=51.51&longitude=-0.13&current=temperature_2m,wind_speed_10m,weather_code",
+        "options": {
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -24,14 +26,18 @@
         0
       ],
       "id": "506ba417-f4cf-4f0b-a418-08520bf9f50f",
-      "name": "HTTP Request",
+      "name": "Fetch Weather (Open-Meteo)",
       "retryOnFail": true,
-      "waitBetweenTries": 3000
+      "waitBetweenTries": 3000,
+      "maxTries": 3,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "url": "https://httpbin.org/status/503",
-        "options": {}
+        "options": {
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -40,10 +46,11 @@
         -256
       ],
       "id": "bd605d10-7a15-4190-a3ef-baf6d5ff6817",
-      "name": "HTTP Request1",
+      "name": "Simulate 503 Failure (HTTPBin)",
       "retryOnFail": true,
       "waitBetweenTries": 3000,
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "maxTries": 3
     },
     {
       "parameters": {
@@ -113,7 +120,7 @@
         -352
       ],
       "id": "34c3e599-1262-477c-8176-12f1add2d4d5",
-      "name": "Success Logger "
+      "name": "Success Logger"
     },
     {
       "parameters": {
@@ -134,7 +141,7 @@
             {
               "id": "f9c1a34c-f5ea-4b85-886b-2016fedab7c8",
               "name": "error_message",
-              "value": "={{ $json.error.message }}",
+              "value": "={{ $json.error?.message ?? 'Unknown error' }}",
               "type": "string"
             }
           ]
@@ -149,6 +156,41 @@
       ],
       "id": "8b457d64-4fa6-4bf7-a560-ba14dbdad893",
       "name": "Error Logger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d10e0001-0000-4000-8000-000000000001",
+              "name": "status",
+              "value": "FAILED",
+              "type": "string"
+            },
+            {
+              "id": "d10e0001-0000-4000-8000-000000000002",
+              "name": "service",
+              "value": "Open-Meteo",
+              "type": "string"
+            },
+            {
+              "id": "d10e0001-0000-4000-8000-000000000003",
+              "name": "error_message",
+              "value": "={{ $json.error?.message ?? 'Unknown error' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        176
+      ],
+      "id": "d10e0000-0000-4000-8000-000000000001",
+      "name": "Weather Error Logger"
     }
   ],
   "pinData": {},
@@ -157,19 +199,19 @@
       "main": [
         [
           {
-            "node": "HTTP Request1",
+            "node": "Simulate 503 Failure (HTTPBin)",
             "type": "main",
             "index": 0
           },
           {
-            "node": "HTTP Request",
+            "node": "Fetch Weather (Open-Meteo)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "HTTP Request": {
+    "Fetch Weather (Open-Meteo)": {
       "main": [
         [
           {
@@ -177,14 +219,21 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Weather Error Logger",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
-    "HTTP Request1": {
+    "Simulate 503 Failure (HTTPBin)": {
       "main": [
         [
           {
-            "node": "Success Logger ",
+            "node": "Success Logger",
             "type": "main",
             "index": 0
           }
@@ -205,9 +254,7 @@
     "binaryMode": "separate"
   },
   "versionId": "d926c24c-d5f6-4693-a182-131b252b963d",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "g5irIAJtK89juxPB",
   "tags": []

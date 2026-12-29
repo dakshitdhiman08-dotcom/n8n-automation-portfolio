@@ -15,7 +15,9 @@
     {
       "parameters": {
         "url": "https://jsonplaceholder.typicode.com/users",
-        "options": {}
+        "options": {
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -24,7 +26,10 @@
         -16
       ],
       "id": "1163074c-a90c-45b9-bcab-4e6003175f78",
-      "name": "HTTP Request"
+      "name": "Fetch Users (JSONPlaceholder)",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -37,7 +42,7 @@
         -16
       ],
       "id": "890052ca-1ac1-4556-a2b7-c19828765c55",
-      "name": "Code in JavaScript"
+      "name": "Summarize Users"
     }
   ],
   "pinData": {},
@@ -46,18 +51,18 @@
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Fetch Users (JSONPlaceholder)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "HTTP Request": {
+    "Fetch Users (JSONPlaceholder)": {
       "main": [
         [
           {
-            "node": "Code in JavaScript",
+            "node": "Summarize Users",
             "type": "main",
             "index": 0
           }
@@ -71,9 +76,7 @@
     "binaryMode": "separate"
   },
   "versionId": "9b38a1a5-fce8-4e37-b448-ce4e320c7e3d",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "HlPgsnZlGDQkY8Pl",
   "tags": []

@@ -15,7 +15,9 @@
     {
       "parameters": {
         "url": "https://jsonplaceholder.typicode.com/users",
-        "options": {}
+        "options": {
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -24,7 +26,10 @@
         -32
       ],
       "id": "700cee23-a7b5-41cf-a3a5-fa0f9f41689d",
-      "name": "HTTP Request"
+      "name": "Fetch Users (JSONPlaceholder)",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -33,31 +38,31 @@
             {
               "id": "eabc104e-3b0d-4a85-89a6-0f5a413cd6da",
               "name": "name",
-              "value": "={{ $json.name }}",
+              "value": "={{ $json.name ?? '' }}",
               "type": "string"
             },
             {
               "id": "b4326427-b903-4381-bac7-5e5676931c9d",
               "name": "email",
-              "value": "={{ $json.email}}",
+              "value": "={{ $json.email ?? '' }}",
               "type": "string"
             },
             {
               "id": "2f8d01c1-d545-43d7-92c1-36f35af92910",
               "name": "website",
-              "value": "={{ $json.website }}",
+              "value": "={{ $json.website ?? '' }}",
               "type": "string"
             },
             {
               "id": "7c535de7-9868-4750-8e56-5aacd3ce08ec",
               "name": "company_name",
-              "value": "={{ $json.company.name }}",
+              "value": "={{ $json.company?.name ?? '' }}",
               "type": "string"
             },
             {
               "id": "5f357015-9af8-4128-b489-8e36a47528c9",
               "name": "city",
-              "value": "={{ $json.address.city }}",
+              "value": "={{ $json.address?.city ?? '' }}",
               "type": "string"
             }
           ]
@@ -71,7 +76,7 @@
         -32
       ],
       "id": "a1cdce79-d479-470f-b103-0b672b235d7f",
-      "name": "Edit Fields"
+      "name": "Extract User Fields"
     },
     {
       "parameters": {
@@ -104,7 +109,67 @@
         -32
       ],
       "id": "3506baff-2a8c-43cc-aec4-1d01de763c05",
-      "name": "If"
+      "name": "Website Ends With .info?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5a10001-0000-4000-8000-000000000001",
+              "name": "segment",
+              "value": "info_domain",
+              "type": "string"
+            },
+            {
+              "id": "d5a10001-0000-4000-8000-000000000002",
+              "name": "domain_match",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        -112
+      ],
+      "id": "d5a10000-0000-4000-8000-000000000001",
+      "name": "Tag .info Leads"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5a20001-0000-4000-8000-000000000001",
+              "name": "segment",
+              "value": "other_domain",
+              "type": "string"
+            },
+            {
+              "id": "d5a20001-0000-4000-8000-000000000002",
+              "name": "domain_match",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        64
+      ],
+      "id": "d5a20000-0000-4000-8000-000000000002",
+      "name": "Tag Other Leads"
     }
   ],
   "pinData": {},
@@ -113,29 +178,47 @@
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Fetch Users (JSONPlaceholder)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "HTTP Request": {
+    "Fetch Users (JSONPlaceholder)": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Extract User Fields",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Extract User Fields": {
       "main": [
         [
           {
-            "node": "If",
+            "node": "Website Ends With .info?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Website Ends With .info?": {
+      "main": [
+        [
+          {
+            "node": "Tag .info Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tag Other Leads",
             "type": "main",
             "index": 0
           }
@@ -149,9 +232,7 @@
     "binaryMode": "separate"
   },
   "versionId": "5c94df02-8d77-45bc-9f94-18d3c6705db6",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "QXlgH4gybUQlD24a",
   "tags": []

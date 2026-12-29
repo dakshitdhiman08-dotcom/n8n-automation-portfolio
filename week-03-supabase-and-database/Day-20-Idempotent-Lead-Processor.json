@@ -1,0 +1,368 @@
+{
+  "name": "Day-20-Idempotent-Lead-Processor",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "day-20-lead",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -480,
+        -16
+      ],
+      "id": "83ec5097-58c9-40bf-8ce8-0974b30e783b",
+      "name": "Webhook",
+      "webhookId": "02f7c0d3-a727-40ee-a237-782aae468afe"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "174d43c4-250f-4315-9057-b3b0ad6f4cc4",
+              "name": "name",
+              "value": "={{ String($json.body.name ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "005f17d2-ee4b-425f-b409-d7a50ae3fb92",
+              "name": "email",
+              "value": "={{ String($json.body.email ?? '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "cda91fc5-1806-477d-a209-8f3516a63ae8",
+              "name": "last_seen_at",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -288,
+        -16
+      ],
+      "id": "4bcec251-0132-45b5-9c95-70c957fcce84",
+      "name": "Normalize Lead"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalize Lead').item.json.email }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        48,
+        -304
+      ],
+      "id": "bec9b124-42e3-48e9-81ea-035241a804ff",
+      "name": "Find Existing Lead",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8a366053-8f24-4bfd-8e00-2430eeba1445",
+              "leftValue": "={{ !$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        240,
+        -304
+      ],
+      "id": "a075bd4e-0659-4dea-b417-7a0ab8bc9821",
+      "name": "Lead Not Found?"
+    },
+    {
+      "parameters": {
+        "tableId": "leads",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "full_name",
+              "fieldValue": "={{ $('Normalize Lead').item.json.name }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $('Normalize Lead').item.json.email }}"
+            },
+            {
+              "fieldId": "last_seen_at",
+              "fieldValue": "={{ $('Normalize Lead').item.json.last_seen_at }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        480,
+        -320
+      ],
+      "id": "d1028dd4-6070-461a-ae21-43f7169e74bf",
+      "name": "Create New Lead",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🎉 NEW LEAD RECEIVED\nName: {{ $('Normalize Lead').item.json.name }}\nEmail: {{ $('Normalize Lead').item.json.email }}\nStatus: Successfully saved to Supabase.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        0
+      ],
+      "id": "e9e0daa2-7ec8-49d3-b477-a7ba9dec4476",
+      "name": "Telegram Notification",
+      "webhookId": "3e0a3b62-1284-4fd3-bdd2-346f0972c952",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "last_seen_at",
+              "fieldValue": "={{ $('Normalize Lead').item.json.last_seen_at }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        256,
+        0
+      ],
+      "id": "6e7cee48-d20a-43a8-a444-cded7c69ce9d",
+      "name": "Update Existing Lead",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c2cd1916-ef05-4dcd-a93b-283d85c90a02",
+              "leftValue": "={{\n  $json.name.length > 0 &&\n  /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test($json.email)\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -112,
+        -16
+      ],
+      "id": "979b8be5-80cb-4084-9326-88a47352a196",
+      "name": "Validate Lead"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d20i0001-0000-4000-8000-000000000001",
+              "name": "status",
+              "value": "REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "d20i0001-0000-4000-8000-000000000002",
+              "name": "reason",
+              "value": "Missing name or invalid email",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        96,
+        176
+      ],
+      "id": "d20i0000-0000-4000-8000-000000000001",
+      "name": "Log Invalid Lead"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "Validate Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Lead": {
+      "main": [
+        [
+          {
+            "node": "Lead Not Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New Lead": {
+      "main": [
+        [
+          {
+            "node": "Telegram Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lead": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Invalid Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Not Found?": {
+      "main": [
+        [
+          {
+            "node": "Create New Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Existing Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "DSJwlbkmVueJVqnI"
+  },
+  "versionId": "8092b8fe-60d2-41f5-9dac-74167d005ab2",
+  "meta": {},
+  "nodeGroups": [],
+  "id": "zsu3oNGwpZ1WiAOK",
+  "tags": []
+}

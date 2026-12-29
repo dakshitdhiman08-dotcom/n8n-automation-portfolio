@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "620535fd-1aee-41de-bc37-a7c9535455a6",
+        "path": "day-08-post-integration",
         "options": {}
       },
       "type": "n8n-nodes-base.webhook",
@@ -14,7 +14,7 @@
         0
       ],
       "id": "a6fac55a-9ed1-4f75-8c71-a29a6481b62a",
-      "name": "Webhook",
+      "name": "Receive Lead Webhook",
       "webhookId": "620535fd-1aee-41de-bc37-a7c9535455a6"
     },
     {
@@ -24,25 +24,25 @@
             {
               "id": "5b5575f7-7208-4442-86ac-c3468d6d3758",
               "name": "lead_name",
-              "value": "={{ $json.body.lead_name }}",
+              "value": "={{ String($json.body?.lead_name ?? 'Unknown').trim() }}",
               "type": "string"
             },
             {
               "id": "94f61507-0073-41cd-b482-583c83817ce6",
               "name": "user_id",
-              "value": "={{ $json.body.user_id }}",
+              "value": "={{ Number.isFinite(Number($json.body?.user_id)) ? Number($json.body?.user_id) : 1 }}",
               "type": "number"
             },
             {
               "id": "800dd569-f73a-4953-97cd-9babd045a587",
               "name": "city",
-              "value": "={{ $json.body.city }}",
+              "value": "={{ String($json.body?.city ?? 'Unknown').trim() }}",
               "type": "string"
             },
             {
               "id": "c20b1fdf-0e08-44b4-8629-e3581ded78d2",
               "name": "budget",
-              "value": "={{ $json.body.budget }}",
+              "value": "={{ Number.isFinite(Number($json.body?.budget)) ? Number($json.body?.budget) : 0 }}",
               "type": "number"
             }
           ]
@@ -56,7 +56,7 @@
         0
       ],
       "id": "0adfd8f1-07ae-4ed3-9c66-5be79e8b484f",
-      "name": "Edit Fields"
+      "name": "Extract Lead Fields"
     },
     {
       "parameters": {
@@ -64,8 +64,10 @@
         "url": "https://jsonplaceholder.typicode.com/posts",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  {\n    \"title\": $json.lead_name,\n    \"body\": \"Requested budget check\",\n    \"userId\": $json.user_id\n  }\n}}",
-        "options": {}
+        "jsonBody": "={{\n  {\n    \"title\": $json.lead_name,\n    \"body\": `Requested budget check | City: ${$json.city} | Budget: ${$json.budget}`,\n    \"userId\": $json.user_id\n  }\n}}",
+        "options": {
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -74,27 +76,30 @@
         0
       ],
       "id": "fca8c81e-e34d-42a6-9666-1b7076583f24",
-      "name": "HTTP Request"
+      "name": "Create Post (JSONPlaceholder)",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     }
   ],
   "pinData": {},
   "connections": {
-    "Webhook": {
+    "Receive Lead Webhook": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Extract Lead Fields",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Extract Lead Fields": {
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Create Post (JSONPlaceholder)",
             "type": "main",
             "index": 0
           }
@@ -108,9 +113,7 @@
     "binaryMode": "separate"
   },
   "versionId": "59257136-9dd8-46d6-8ee0-21149c49328a",
-  "meta": {
-    "instanceId": "432d3eaa1f29e2ee3f22e011cef4221f9f8e25d5a266d8cdcecbd49d45906eb6"
-  },
+  "meta": {},
   "nodeGroups": [],
   "id": "qSPKnGp7yzh2vNuG",
   "tags": []

@@ -1,0 +1,20 @@
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+
+# Local n8n exports & backups
+*.local.json
+*.bak
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+.vscode/
+.idea/
