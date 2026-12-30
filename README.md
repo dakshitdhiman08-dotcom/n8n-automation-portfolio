@@ -6,6 +6,18 @@ All workflow JSON files in this repository are sanitized for public sharing: no 
 
 ---
 
+## Featured Project — Build #1
+
+### [Smart Lead Intake & Deduplication Router](week-04-build-01/)
+
+Normalizes messy webhook leads, validates required fields, deduplicates against Supabase PostgreSQL, logs qualified/nurture leads to Google Sheets, and sends instant Telegram alerts for high-budget leads.
+
+- **Stack:** `n8n` · `JavaScript` · `Supabase / PostgreSQL` · `REST API` · `Google Sheets` · `Telegram`
+- **Deliverables:** [README](week-04-build-01/README.md) · [workflow.json](week-04-build-01/workflow.json) · [schema.sql](week-04-build-01/schema.sql) · [architecture.png](week-04-build-01/architecture.png)
+- **Demo video:** Local silent demo edited (`61.8s`, 1080p60) — unlisted YouTube link pending upload.
+
+---
+
 ## Repository Structure
 
 ```text
@@ -13,6 +25,7 @@ n8n-automation-portfolio/
 ├── week-01-foundations/
 ├── week-02-http-and-js/
 ├── week-03-supabase-and-database/
+├── week-04-build-01/
 ├── .gitignore
 └── README.md
 ```
@@ -71,7 +84,9 @@ n8n-automation-portfolio/
    - Open **Workflow Settings → Error Workflow** and select `Day-16-Global-Error-Watchdog` (n8n generates fresh workflow IDs on import).
 4. **Activate safely:** `Day-16` and `Day-17` are exported with `"active": false`. Only activate `Day-16` after configuring your Telegram credential and Chat ID.
 
-### Supabase `leads` Table Schema (Days 19–20)
+### Supabase `leads` Table Schema (Days 19–20 / Build #1)
+
+For the exact verified Build #1 table definition (`id BIGSERIAL`, `budget`, `budget_usd`, `is_qualified`, `status`, `PRIMARY KEY (id)`, `UNIQUE (email)`), see [`week-04-build-01/schema.sql`](week-04-build-01/schema.sql).
 
 Use a `UNIQUE` constraint on `email` to guarantee idempotency even under concurrent webhook requests:
 

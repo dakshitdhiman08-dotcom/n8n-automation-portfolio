@@ -1,0 +1,720 @@
+{
+  "name": "Day-20-Idempotent-Lead-Processor",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "YOUR_WEBHOOK_PATH",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        304
+      ],
+      "id": "36db22bb-de03-4bb2-b2f8-fed791cc8207",
+      "name": "01_Catch_Lead",
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "174d43c4-250f-4315-9057-b3b0ad6f4cc4",
+              "name": "name",
+              "value": "={{ String($json.body.name ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "005f17d2-ee4b-425f-b409-d7a50ae3fb92",
+              "name": "email",
+              "value": "={{ String($json.body.email ?? '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "cda91fc5-1806-477d-a209-8f3516a63ae8",
+              "name": "last_seen_at",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            },
+            {
+              "id": "efa09a8e-ba71-4c48-a518-749dbe83fe53",
+              "name": "budget_usd",
+              "value": "={{ (Number(String($json.body?.budget_usd ?? '').replace(/,/g, '').match(/-?\\d+(?:\\.\\d+)?/)?.[0]) > 0 && !/\\d+\\.\\d+\\.\\d+/.test(String($json.body?.budget_usd ?? ''))) ? Number(String($json.body?.budget_usd ?? '').replace(/,/g, '').match(/-?\\d+(?:\\.\\d+)?/)[0]) : 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        192,
+        304
+      ],
+      "id": "c0124195-1481-414b-a780-62fafcdd6f43",
+      "name": "02_Normalize_Lead"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c2cd1916-ef05-4dcd-a93b-283d85c90a02",
+              "leftValue": "={{\n  $json.name.length > 0 &&\n  /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test($json.email)\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        368,
+        304
+      ],
+      "id": "de305a52-ab0f-4859-b56f-dc687930f9b7",
+      "name": "03_Validate_Lead"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads",
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $('02_Normalize_Lead').item.json.email }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        576,
+        240
+      ],
+      "id": "6ed425ca-3a10-4d1c-a2a6-58dfcbfea013",
+      "name": "04_Find_Existing_Lead",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8a366053-8f24-4bfd-8e00-2430eeba1445",
+              "leftValue": "={{ !$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        784,
+        240
+      ],
+      "id": "2920a4f9-768b-43eb-8836-98ac5305b9e2",
+      "name": "05_Check_Duplicate"
+    },
+    {
+      "parameters": {
+        "tableId": "leads",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "full_name",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.name }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.email }}"
+            },
+            {
+              "fieldId": "last_seen_at",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.last_seen_at }}"
+            },
+            {
+              "fieldId": "budget_usd",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd >= 500 ? 'Qualified' : 'Nurture' }}"
+            },
+            {
+              "fieldId": "budget",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd }}"
+            },
+            {
+              "fieldId": "is_qualified",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd >= 500 }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        976,
+        224
+      ],
+      "id": "b9e9dd14-6f07-4c82-ae84-868a56a94d15",
+      "name": "06_Create_Lead",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "last_seen_at",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.last_seen_at }}"
+            },
+            {
+              "fieldId": "budget",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd >= 500 ? 'Qualified' : 'Nurture' }}"
+            },
+            {
+              "fieldId": "budget_usd",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd }}"
+            },
+            {
+              "fieldId": "is_qualified",
+              "fieldValue": "={{ $('02_Normalize_Lead').item.json.budget_usd >= 500 }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        768,
+        496
+      ],
+      "id": "3a61ae7b-648f-499c-a163-196eb2ce1bb3",
+      "name": "07_Update_Lead",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "86d42879-fb2b-43f5-acd9-f71ef5de9e2b",
+              "leftValue": "={{ Number($('02_Normalize_Lead').item.json.budget_usd) }}",
+              "rightValue": 500,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1168,
+        368
+      ],
+      "id": "fa1b5304-bd41-4317-99cc-e301046e89a4",
+      "name": "08_Check_Budget"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Smart Lead Intake CRM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_name": "={{ $('02_Normalize_Lead').item.json.name }}",
+            "email": "={{ $('02_Normalize_Lead').item.json.email }}",
+            "budget_usd": "={{ $('02_Normalize_Lead').item.json.budget_usd }}",
+            "timestamp": "={{ $('02_Normalize_Lead').item.json.last_seen_at }}",
+            "status": "Qualified"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lead_name",
+              "displayName": "lead_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "budget_usd",
+              "displayName": "budget_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1376,
+        224
+      ],
+      "id": "59104661-4bd9-4095-80c8-13b6a7f44b3a",
+      "name": "09_Log_Qualified_Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🎉 NEW LEAD RECEIVED\nName: {{ $('02_Normalize_Lead').item.json.name }}\nEmail: {{ $('02_Normalize_Lead').item.json.email }}\nBudget: ${{ $('02_Normalize_Lead').item.json.budget_usd }}\nTime: {{ $('02_Normalize_Lead').item.json.last_seen_at }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1600,
+        224
+      ],
+      "id": "b9d0de87-2415-45ed-bad5-d20612573822",
+      "name": "10_Send_Telegram_Alert",
+      "webhookId": "YOUR_TELEGRAM_WEBHOOK_ID",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Smart Lead Intake CRM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_name": "={{ $('02_Normalize_Lead').item.json.name }}",
+            "email": "={{ $('02_Normalize_Lead').item.json.email }}",
+            "budget_usd": "={{ $('02_Normalize_Lead').item.json.budget_usd }}",
+            "timestamp": "={{ $('02_Normalize_Lead').item.json.last_seen_at }}",
+            "status": "Nurture"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lead_name",
+              "displayName": "lead_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "budget_usd",
+              "displayName": "budget_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1376,
+        512
+      ],
+      "id": "6663df1b-e02b-40e5-9bee-03a85233133b",
+      "name": "11_Log_Nurture_Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d20i0001-0000-4000-8000-000000000001",
+              "name": "status",
+              "value": "REJECTED",
+              "type": "string"
+            },
+            {
+              "id": "d20i0001-0000-4000-8000-000000000002",
+              "name": "reason",
+              "value": "Missing name or invalid email",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        192,
+        544
+      ],
+      "id": "4c71957a-d659-44da-bdb6-37a45d272168",
+      "name": "12_Log_Invalid_Lead"
+    },
+    {
+      "parameters": {
+        "content": "STAGE 1 — INTAKE & SANITIZE\n\n• Receive incoming lead via webhook\n• Normalize name, email and budget\n• Validate required fields and email format\n• Reject invalid submissions",
+        "height": 128,
+        "width": 304,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        144
+      ],
+      "id": "e976f707-fdde-4375-bc92-accd3cb259c9",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "STAGE 2 — SUPABASE DEDUPLICATION\n\n• Search existing lead by normalized email\n• Create new lead if not found\n• Update existing lead if found\n• Maintain one database record per lead",
+        "height": 128,
+        "width": 304,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        80
+      ],
+      "id": "a08d5974-0bf6-4cb8-bad9-15c6541b2dff",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "STAGE 3 — ROUTING & ALERTS\n\n• Check lead budget against $500 threshold\n• Log qualified leads in Google Sheets\n• Send Telegram notification for qualified leads\n• Log nurture leads separately",
+        "height": 128,
+        "width": 336,
+        "color": "#821717"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        80
+      ],
+      "id": "94892183-a5c0-4fe5-890f-a905bd1912c7",
+      "name": "Sticky Note2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01_Catch_Lead": {
+      "main": [
+        [
+          {
+            "node": "02_Normalize_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02_Normalize_Lead": {
+      "main": [
+        [
+          {
+            "node": "03_Validate_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03_Validate_Lead": {
+      "main": [
+        [
+          {
+            "node": "04_Find_Existing_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12_Log_Invalid_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04_Find_Existing_Lead": {
+      "main": [
+        [
+          {
+            "node": "05_Check_Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05_Check_Duplicate": {
+      "main": [
+        [
+          {
+            "node": "06_Create_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "07_Update_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06_Create_Lead": {
+      "main": [
+        [
+          {
+            "node": "08_Check_Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08_Check_Budget": {
+      "main": [
+        [
+          {
+            "node": "09_Log_Qualified_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "11_Log_Nurture_Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09_Log_Qualified_Lead": {
+      "main": [
+        [
+          {
+            "node": "10_Send_Telegram_Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07_Update_Lead": {
+      "main": [
+        [
+          {
+            "node": "08_Check_Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": [
+    {
+      "updatedAt": "2026-12-29T12:04:39.164Z",
+      "createdAt": "2026-12-29T12:04:39.164Z",
+      "name": "#build 1"
+    }
+  ]
+}
