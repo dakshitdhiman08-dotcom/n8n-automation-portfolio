@@ -1,6 +1,8 @@
+> *Archived copy of the original `week-04-build-01/README.md` (relative links updated to match the reorganized folder layout).*
+
 # Smart Lead Intake & Deduplication Router (n8n + Supabase)
 
-> **Note:** The included [`workflow.json`](workflow.json) is sanitized for public sharing (`"active": false`). Replace all `YOUR_*` placeholders and reconnect your own credentials before executing or activating it.
+> **Note:** The included [`workflow.json`](../workflow/workflow.json) is sanitized for public sharing (`"active": false`). Replace all `YOUR_*` placeholders and reconnect your own credentials before executing or activating it.
 >
 > **Demo video:** Local edited silent demo recorded (`61.8s`, 1080p60). Public unlisted YouTube link will be added here once uploaded.
 
@@ -20,7 +22,7 @@ This workflow replaces manual cleanup with one automated pipeline that normalize
 
 ## 2. Architecture Flow
 
-![Architecture](architecture.png)
+![Architecture](../screenshots/02-workflow-overview.png)
 
 **Execution Flow:**
 
@@ -41,7 +43,7 @@ This workflow replaces manual cleanup with one automated pipeline that normalize
 - **Email normalization:** Leading/trailing whitespace is trimmed and emails are converted to lowercase before validation and database lookup (`String($json.body.email ?? '').trim().toLowerCase()`).
 - **Messy budget normalization & safe fallback:** Handles spaces, commas, currency symbols, and decimals (e.g., `"  $1,500  "` → `1500`, `"$2,500.50"` → `2500.5`). Invalid strings, empty values, negative amounts, and malformed multi-dot values (`"1.2.3"`) safely fall back to numeric `0` instead of `NaN` or strings.
 - **Invalid lead rejection:** Empty payloads (`{}`), missing names, and malformed emails are caught by `03_Validate_Lead` and routed to `12_Log_Invalid_Lead` before any Supabase, Google Sheets, or Telegram call runs.
-- **Duplicate lead protection:** PostgreSQL enforces `UNIQUE (email)` on `public.leads` ([`schema.sql`](schema.sql)). Repeat emails route to `07_Update_Lead` and keep both `budget` and `budget_usd` (plus `is_qualified` and `status`) synchronized.
+- **Duplicate lead protection:** PostgreSQL enforces `UNIQUE (email)` on `public.leads` ([`schema.sql`](../workflow/schema.sql)). Repeat emails route to `07_Update_Lead` and keep both `budget` and `budget_usd` (plus `is_qualified` and `status`) synchronized.
 - **Global Error Watchdog slot:** Workflow settings include `errorWorkflow` (`YOUR_ERROR_WORKFLOW_ID`) intended to link to an active `Error Trigger` → Telegram notification workflow (such as `Day-16-Global-Error-Watchdog.json` in `week-03-supabase-and-database/`).
 
 ---
@@ -50,8 +52,8 @@ This workflow replaces manual cleanup with one automated pipeline that normalize
 
 Because `workflow.json` is sanitized, complete these steps before running it:
 
-1. **Database setup:** Review [`schema.sql`](schema.sql) and run it in your Supabase SQL Editor to create `public.leads` with all 10 columns (`id BIGSERIAL`, `email`, `full_name`, `budget`, `is_qualified`, `source`, `created_at`, `last_seen_at`, `budget_usd`, `status`), `PRIMARY KEY (id)`, and `UNIQUE (email)`.
-2. **Import workflow:** Import [`workflow.json`](workflow.json) into n8n. It imports as inactive (`"active": false`).
+1. **Database setup:** Review [`schema.sql`](../workflow/schema.sql) and run it in your Supabase SQL Editor to create `public.leads` with all 10 columns (`id BIGSERIAL`, `email`, `full_name`, `budget`, `is_qualified`, `source`, `created_at`, `last_seen_at`, `budget_usd`, `status`), `PRIMARY KEY (id)`, and `UNIQUE (email)`.
+2. **Import workflow:** Import [`workflow.json`](../workflow/workflow.json) into n8n. It imports as inactive (`"active": false`).
 3. **Reconnect credentials:** Attach your own accounts to the preserved credential slots:
    - **Supabase API** (`Supabase account`) on nodes `04`, `06`, and `07`
    - **Google Sheets OAuth2** (`Google Sheets account`) on nodes `09` and `11`

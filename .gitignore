@@ -18,3 +18,8 @@ desktop.ini
 # Editor files
 .vscode/
 .idea/
+
+# Local demo video binaries (hosted on YouTube)
+*.mp4
+*.mov
+*.mkv

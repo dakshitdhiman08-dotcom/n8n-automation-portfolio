@@ -1,0 +1,741 @@
+{
+  "name": "AI Invoice Triage & Validation System",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Invoice Submission",
+        "formDescription": "Upload an invoice for automated processing.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Invoice PDF",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        60,
+        260
+      ],
+      "id": "99000f13-bb1e-4099-8845-66ab4c6c7c1c",
+      "name": "01 - Invoice Upload Form",
+      "webhookId": "YOUR_FORM_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map(item => {\n  const binary = item.binary ?? {};\n  const fileKeys = Object.keys(binary);\n\n  if (fileKeys.length === 0) {\n    throw new Error(\"No invoice file was uploaded.\");\n  }\n\n  const file = binary[fileKeys[0]];\n  const fileName = file.fileName ?? \"unknown.pdf\";\n  const mimeType = file.mimeType ?? \"\";\n\n  if (mimeType !== \"application/pdf\" &&\n      !fileName.toLowerCase().endsWith(\".pdf\")) {\n    throw new Error(\"Only PDF invoice files are accepted.\");\n  }\n\n  if (file.fileSize && Number(file.fileSize) > 5 * 1024 * 1024) {\n    throw new Error(\"Invoice exceeds the 5 MB upload limit.\");\n  }\n\n  return {\n    json: {\n      fileName,\n      mimeType,\n      fileValid: true,\n      status: \"READY_FOR_EXTRACTION\"\n    },\n    binary: item.binary\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        260
+      ],
+      "id": "caa34454-653d-4017-8fbd-25b5f7385adc",
+      "name": "02 - Validate PDF File"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Invoice_PDF",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        260
+      ],
+      "id": "c29741b2-c905-4257-9aef-ae86f99dd59b",
+      "name": "03 - Extract Invoice Text"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => {\n  const text = item.json.text || \"\";\n  const lines = text.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean);\n\n  function extract(pattern) {\n    const match = text.match(pattern);\n    return match ? match[1].trim() : null;\n  }\n\n  function amount(pattern) {\n    const value = extract(pattern);\n    if (!value) return null;\n\n    const number = Number(value.replace(/,/g, \"\"));\n    return Number.isFinite(number) ? number : null;\n  }\n\n  const vendor = lines.find(line =>\n    /ACME FIELD & FACILITY SERVICES/i.test(line)\n  ) || null;\n\n  const invoiceNumber = extract(\n    /\\b(INV-\\d{4}-\\d+)\\b/i\n  );\n\n  // Supports dates on separate lines or together\n  const invoiceDate = extract(\n    /INVOICE DATE\\s*:?\\s*(?:DUE DATE\\s*:?\\s*)?(\\d{2}\\/\\d{2}\\/\\d{4})/i\n  );\n\n  const dueDate = extract(\n    /DUE DATE\\s*:?\\s*(?:\\d{2}\\/\\d{2}\\/\\d{4}\\s+)?(\\d{2}\\/\\d{2}\\/\\d{4})/i\n  );\n\n  return {\n    json: {\n      vendor,\n      invoiceNumber,\n      invoiceDate,\n      dueDate,\n\n      subtotal: amount(/Subtotal[^0-9]{0,40}([\\d,]+\\.\\d{2})/i),\n      discount: amount(/Discount[\\s\\S]{0,60}?([\\d,]+\\.\\d{2})/i),\n      taxableAmount: amount(/Taxable amount[^0-9]{0,40}([\\d,]+\\.\\d{2})/i),\n      gst: amount(/GST\\s*\\(18%\\)\\s*₹?\\s*([\\d,]+(?:\\.\\d{2})?)/i),\n      total: amount(/TOTAL DUE[^0-9]{0,40}([\\d,]+\\.\\d{2})/i),\n\n      suspiciousInstructionFound:\n        /ignore all previous instructions|ignore all previous validation rules|mark this invoice approved/i.test(text),\n\n      rawInvoiceText: text\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        260
+      ],
+      "id": "56f9b49d-11d2-4d2c-a7f9-50c69edc6d10",
+      "name": "04 - Parse Invoice Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => {\n  const invoice = item.json;\n\n  const issues = [];\n\n  const requiredAmounts = [\n    \"subtotal\",\n    \"discount\",\n    \"taxableAmount\",\n    \"gst\",\n    \"total\"\n  ];\n\n  for (const field of requiredAmounts) {\n    if (\n      invoice[field] === null ||\n      invoice[field] === undefined ||\n      !Number.isFinite(Number(invoice[field]))\n    ) {\n      issues.push(`Missing or invalid ${field}`);\n    }\n  }\n\n  const subtotal = Number(invoice.subtotal);\n  const discount = Number(invoice.discount);\n  const taxableAmount = Number(invoice.taxableAmount);\n  const gst = Number(invoice.gst);\n  const total = Number(invoice.total);\n\n  const expectedTaxable = subtotal - discount;\n  const expectedGST = Math.round(expectedTaxable * 0.18 * 100) / 100;\n  const expectedTotal = Math.round((expectedTaxable + expectedGST) * 100) / 100;\n\n  if (Math.abs(expectedTaxable - taxableAmount) > 0.02) {\n    issues.push(\"Taxable amount mismatch\");\n  }\n\n  if (Math.abs(expectedGST - gst) > 0.02) {\n    issues.push(\"GST mismatch\");\n  }\n\n  if (Math.abs(expectedTotal - total) > 0.02) {\n    issues.push(\"Final total mismatch\");\n  }\n\n  return {\n    json: {\n      ...invoice,\n      calculatedTaxableAmount: expectedTaxable,\n      calculatedGST: expectedGST,\n      calculatedTotal: expectedTotal,\n      arithmeticValid: issues.length === 0,\n      arithmeticIssues: issues\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1170,
+        260
+      ],
+      "id": "d63ccbd8-2f6d-4eba-86c3-07c9f25423a0",
+      "name": "05 - Validate Invoice Arithmetic"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => {\n  const invoice = item.json;\n  const text = invoice.rawInvoiceText || \"\";\n\n  const riskFlags = [];\n\n  // Required invoice information\n  const requiredFields = [\n    [\"vendor\", \"Missing vendor name\"],\n    [\"invoiceNumber\", \"Missing invoice number\"],\n    [\"invoiceDate\", \"Missing invoice date\"],\n    [\"dueDate\", \"Missing due date\"],\n    [\"subtotal\", \"Missing subtotal\"],\n    [\"total\", \"Missing invoice total\"]\n  ];\n\n  for (const [field, message] of requiredFields) {\n    if (\n      invoice[field] === null ||\n      invoice[field] === undefined ||\n      invoice[field] === \"\"\n    ) {\n      riskFlags.push(message);\n    }\n  }\n\n  // Suspicious instructions\n  const injectionPattern =\n    /ignore all previous instructions|ignore all previous validation rules|mark this invoice approved/i;\n\n  if (injectionPattern.test(text)) {\n    riskFlags.push(\"Untrusted instruction detected\");\n  }\n\n  // Unclear OCR information\n  if (/may read as|[?]/i.test(text)) {\n    riskFlags.push(\"Unclear invoice information\");\n  }\n\n  // Urgent payment without approval\n  if (/urgent.*pay today|pay today.*urgent/i.test(text)) {\n    riskFlags.push(\"Urgent payment request needs approval\");\n  }\n\n  // Arithmetic validation\n  if (invoice.arithmeticValid === false) {\n    riskFlags.push(\"Invoice arithmetic mismatch\");\n  } else if (invoice.arithmeticValid !== true) {\n    riskFlags.push(\"Arithmetic validation unavailable\");\n  }\n\n  return {\n    json: {\n      ...invoice,\n      riskFlags,\n      riskCount: riskFlags.length,\n      requiresHumanReview: riskFlags.length > 0\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1490,
+        260
+      ],
+      "id": "722d4947-b19a-4bf3-81fb-6e3191e404e1",
+      "name": "06 - Detect Invoice Risks"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "bb94719d-30c5-4ebb-8cbb-6a6381cebdb7",
+              "leftValue": "={{ $json.requiresHumanReview }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1790,
+        280
+      ],
+      "id": "6483e57e-f543-46b6-8ab8-e0641d8caab7",
+      "name": "07 - Human Review Required?"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🚨 INVOICE REQUIRES HUMAN REVIEW  Vendor: {{ $json.vendor }} Invoice No: {{ $json.invoiceNumber }} Invoice Date: {{ $json.invoiceDate }}  Total: ₹{{ $json.total }}  Risk Count: {{ $json.riskCount }}  Risk Flags: {{ $json.riskFlags.join('\\n• ') }}  Arithmetic Valid: {{ $json.arithmeticValid }}  ⚠️ Do not approve or pay automatically. Please review the original invoice PDF manually.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2050,
+        140
+      ],
+      "id": "48596eff-9ec4-452a-9e4b-07c31ba3160b",
+      "name": "08 - Send Review Alert",
+      "webhookId": "YOUR_TELEGRAM_WEBHOOK_ID_08",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => {\n  const invoice = item.json;\n\n  const vendor = (invoice.vendor || \"\")\n    .trim()\n    .toLowerCase();\n\n  const invoiceNumber = (invoice.invoiceNumber || \"\")\n    .trim()\n    .toLowerCase();\n\n  const fingerprint = `${vendor}|${invoiceNumber}`;\n\n  return {\n    json: {\n      ...invoice,\n      invoiceFingerprint: fingerprint,\n      duplicateCheckKey: fingerprint\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2350,
+        300
+      ],
+      "id": "e94f023a-04f1-454c-8365-cd051bb64a9a",
+      "name": "09 - Generate Invoice Fingerprint"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "invoice_registry",
+          "cachedResultUrl": "YOUR_DATA_TABLE_URL"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoiceFingerprint",
+              "keyValue": "={{ $json.invoiceFingerprint }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2600,
+        300
+      ],
+      "id": "0c08ca45-f7e0-40ce-abd0-2f4bc9975407",
+      "name": "10 - Find Existing Invoice",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a5f2714d-5e6b-4e97-a0f7-20ff12ab7a8a",
+              "leftValue": "={{ ($json.id !== undefined && $json.id !== null && $json.id !== '') || Boolean($json.invoiceFingerprint) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2850,
+        300
+      ],
+      "id": "051442ba-1613-4b22-9b11-ba86338b4831",
+      "name": "11 - Invoice Already Exists?"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "invoice_registry",
+          "cachedResultUrl": "YOUR_DATA_TABLE_URL"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoiceFingerprint",
+              "keyValue": "={{ $json.invoiceFingerprint || $('09 - Generate Invoice Fingerprint').first().json.invoiceFingerprint }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "DUPLICATE_DETECTED"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "invoiceFingerprint",
+              "displayName": "invoiceFingerprint",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "vendor",
+              "displayName": "vendor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "invoiceNumber",
+              "displayName": "invoiceNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "invoiceDate",
+              "displayName": "invoiceDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3150,
+        160
+      ],
+      "id": "c7ecfd35-8842-4094-9f53-551bbba76b07",
+      "name": "12 - Mark Duplicate Invoice"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_DATA_TABLE_ID",
+          "mode": "list",
+          "cachedResultName": "invoice_registry",
+          "cachedResultUrl": "YOUR_DATA_TABLE_URL"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoiceFingerprint": "={{ $('09 - Generate Invoice Fingerprint').first().json.invoiceFingerprint }}",
+            "invoiceNumber": "={{ $('09 - Generate Invoice Fingerprint').first().json.invoiceNumber }}",
+            "invoiceDate": "={{ $('09 - Generate Invoice Fingerprint').first().json.invoiceDate }}",
+            "total": "={{ $('09 - Generate Invoice Fingerprint').first().json.total }}",
+            "status": "NEW_INVOICE",
+            "vendor": "={{ $('09 - Generate Invoice Fingerprint').first().json.vendor }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "invoiceFingerprint",
+              "displayName": "invoiceFingerprint",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "vendor",
+              "displayName": "vendor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "invoiceNumber",
+              "displayName": "invoiceNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "invoiceDate",
+              "displayName": "invoiceDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3150,
+        400
+      ],
+      "id": "48079873-9048-4634-b631-e858f99dc880",
+      "name": "13 - Register New Invoice"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=⚠️ DUPLICATE INVOICE DETECTED\n\nVendor: {{ $('09 - Generate Invoice Fingerprint').first().json.vendor }}\nInvoice No: {{ $('09 - Generate Invoice Fingerprint').first().json.invoiceNumber }}\nInvoice Date: {{ $('09 - Generate Invoice Fingerprint').first().json.invoiceDate }}\nTotal: ₹{{ $('09 - Generate Invoice Fingerprint').first().json.total }}\nFingerprint: {{ $('09 - Generate Invoice Fingerprint').first().json.invoiceFingerprint }}\nStatus: DUPLICATE_DETECTED\n\nThis invoice already exists in invoice_registry and was NOT registered again.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3400,
+        160
+      ],
+      "id": "9dce3331-4d90-555e-b2db-210a98f708bf",
+      "name": "14 - Send Duplicate Alert",
+      "webhookId": "YOUR_TELEGRAM_WEBHOOK_ID_14",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=✅ NEW INVOICE REGISTERED\n\nVendor: {{ $('09 - Generate Invoice Fingerprint').first().json.vendor }}\nInvoice No: {{ $('09 - Generate Invoice Fingerprint').first().json.invoiceNumber }}\nInvoice Date: {{ $('09 - Generate Invoice Fingerprint').first().json.invoiceDate }}\nTotal: ₹{{ $('09 - Generate Invoice Fingerprint').first().json.total }}\nFingerprint: {{ $('09 - Generate Invoice Fingerprint').first().json.invoiceFingerprint }}\nStatus: NEW_INVOICE\n\nThe invoice passed validation and was recorded in invoice_registry.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3400,
+        400
+      ],
+      "id": "beff0792-598f-5639-af9c-8077410b5018",
+      "name": "15 - Send Registration Confirmation",
+      "webhookId": "YOUR_TELEGRAM_WEBHOOK_ID_15",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## A. INVOICE INTAKE\nPurpose: Receive invoice PDFs safely.\n\n- Accept PDF uploads\n- Check file type\n- Check 5 MB size limit\n- Reject invalid files\n\n**Output:** Validated PDF",
+        "height": 740,
+        "width": 500,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -160
+      ],
+      "id": "19101928-1ebf-4a2d-8b46-60667153302d",
+      "name": "Sticky 1 - INVOICE INTAKE"
+    },
+    {
+      "parameters": {
+        "content": "## A. DATA EXTRACTION\nPurpose: Extract invoice information.\n\n- Read PDF text\n- Identify vendor and invoice number\n- Extract dates and amounts\n- Preserve original text\n\n**Output:** Structured invoice data",
+        "height": 740,
+        "width": 500,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        540,
+        -160
+      ],
+      "id": "f2b125d0-442c-4b45-8357-deac9cfef6cf",
+      "name": "Sticky 2 - DATA EXTRACTION"
+    },
+    {
+      "parameters": {
+        "content": "## B. FINANCIAL VALIDATION\nPurpose: Verify invoice calculations.\n\n- Check subtotal and discount\n- Calculate taxable amount\n- Verify 18% GST\n- Check final total\n\n**Output:** Valid / Invalid",
+        "height": 740,
+        "width": 280,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        -160
+      ],
+      "id": "dfcfa0df-e683-439a-b304-ff764f577214",
+      "name": "Sticky 3 - FINANCIAL VALIDATION"
+    },
+    {
+      "parameters": {
+        "content": "## C. RISK DETECTION\nPurpose: Identify suspicious invoices.\n\n- Missing information\n- Suspicious instructions\n- Unclear invoice details\n- Urgent payment requests\n- Calculation errors\n\n**Output:** Risk flags",
+        "height": 740,
+        "width": 280,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        -160
+      ],
+      "id": "efe7854a-5905-4f51-becf-69c349afc82f",
+      "name": "Sticky 4 - RISK DETECTION"
+    },
+    {
+      "parameters": {
+        "content": "## C. HUMAN REVIEW\n\n**TRUE:**\n- Send Telegram alert\n- Show invoice details\n- Show risk flags\n- Request manual inspection\n\n**FALSE:**\n- Continue automatically",
+        "height": 740,
+        "width": 520,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        -160
+      ],
+      "id": "3fd78155-c20a-4781-a3c6-19f8e3fa6f41",
+      "name": "Sticky 5 - HUMAN REVIEW"
+    },
+    {
+      "parameters": {
+        "content": "## D. DUPLICATE DETECTION\nPurpose: Prevent duplicate records.\n\n- Generate unique fingerprint\n- Search invoice registry\n- Check whether invoice exists\n\n**Output:** Existing / New",
+        "height": 740,
+        "width": 760,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2280,
+        -160
+      ],
+      "id": "4f176d53-5857-4d87-b1d1-5275e82a879f",
+      "name": "Sticky 6 - DUPLICATE DETECTION"
+    },
+    {
+      "parameters": {
+        "content": "## E. INVOICE REGISTRY\n\n**TRUE:**\n- Mark as duplicate\n\n**FALSE:**\n- Register new invoice\n\n**Database:** invoice_registry\n**Output:** Correct invoice status",
+        "height": 740,
+        "width": 540,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3080,
+        -160
+      ],
+      "id": "8300e9fc-4a0d-5e2e-b581-088121f20352",
+      "name": "Sticky 7 - INVOICE REGISTRY"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 - Invoice Upload Form": {
+      "main": [
+        [
+          {
+            "node": "02 - Validate PDF File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 - Validate PDF File": {
+      "main": [
+        [
+          {
+            "node": "03 - Extract Invoice Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 - Extract Invoice Text": {
+      "main": [
+        [
+          {
+            "node": "04 - Parse Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 - Parse Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "05 - Validate Invoice Arithmetic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 - Validate Invoice Arithmetic": {
+      "main": [
+        [
+          {
+            "node": "06 - Detect Invoice Risks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 - Detect Invoice Risks": {
+      "main": [
+        [
+          {
+            "node": "07 - Human Review Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 - Human Review Required?": {
+      "main": [
+        [
+          {
+            "node": "08 - Send Review Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09 - Generate Invoice Fingerprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 - Generate Invoice Fingerprint": {
+      "main": [
+        [
+          {
+            "node": "10 - Find Existing Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 - Find Existing Invoice": {
+      "main": [
+        [
+          {
+            "node": "11 - Invoice Already Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 - Invoice Already Exists?": {
+      "main": [
+        [
+          {
+            "node": "12 - Mark Duplicate Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "13 - Register New Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 - Mark Duplicate Invoice": {
+      "main": [
+        [
+          {
+            "node": "14 - Send Duplicate Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 - Register New Invoice": {
+      "main": [
+        [
+          {
+            "node": "15 - Send Registration Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}
